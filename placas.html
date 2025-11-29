@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Placas de Teste - CampusGuard</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; background: #f0f0f0; }
+        .placa {
+            background: white;
+            border: 5px solid black;
+            border-top: 15px solid #003399; /* Azul Mercosul */
+            display: inline-block;
+            padding: 10px 40px;
+            margin: 20px;
+            font-size: 80px;
+            font-weight: bold;
+            font-family: 'Consolas', monospace; /* Fonte monoespaçada ajuda o OCR */
+            border-radius: 10px;
+            box-shadow: 5px 5px 15px rgba(0,0,0,0.3);
+        }
+        .container { display: flex; flex-direction: column; align-items: center; }
+        .descricao { font-size: 20px; color: #555; margin-bottom: 5px; margin-top: 30px;}
+    </style>
+</head>
+<body>
+    <h1>Placas para Teste de OCR</h1>
+    <p>Aponte a câmera para uma placa por vez</p>
+
+    <div class="container">
+        <div class="descricao">1. Veículo Oficial (Liberado)</div>
+        <div class="placa">ABC1234</div>
+
+        <div class="descricao">2. Veículo Bloqueado (Alerta Vermelho)</div>
+        <div class="placa">ZZZ123</div>
+
+        <div class="descricao">3. Visitante Novo (Vai cadastrar auto)</div>
+        <div class="placa">BRA2E19</div>
+    </div>
+</body>
+</html>

@@ -5,112 +5,215 @@ import datetime
 import numpy as np
 import re
 import time
+import os
 
 # --- CONFIGURAÇÕES ---
 reader = easyocr.Reader(['en'], gpu=False) 
 PADRAO_PLACA = r'^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$'
-TEMPO_LIMITE_SEGUNDOS = 60 
 
 # Configuração de tempo de exibição na tela
 TEMPO_EXIBICAO_MENSAGEM = 15 # segundos
 
 # --- BANCO DE DADOS ---
 def iniciar_db():
-    conn = sqlite3.connect('campus_machado.db')
+    # Nome único para garantir banco novo
+    db_nome = 'campus_machado_novo.db'
+    
+    # Remove completamente se existir
+    if os.path.exists(db_nome):
+        try:
+            os.remove(db_nome)
+            print("Banco anterior removido.")
+        except PermissionError:
+            # Se não conseguir remover, usa nome com timestamp
+            timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            db_nome = f'campus_machado_{timestamp}.db'
+            print(f"Criando novo banco: {db_nome}")
+    
+    conn = sqlite3.connect(db_nome)
     cursor = conn.cursor()
     
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS veiculos (
-            placa TEXT PRIMARY KEY,
-            tipo TEXT, 
-            status TEXT, 
-            proprietario TEXT
-        )
-    ''')
+    print("Criando estrutura do banco...")
     
+    # Tabela Tipo-Cadastro
     cursor.execute('''
-        CREATE TABLE IF NOT EXISTS acessos (
+        CREATE TABLE tipo_cadastro (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            placa TEXT,
-            entrada DATETIME,
-            saida DATETIME,
-            observacao TEXT
+            tipo TEXT UNIQUE NOT NULL,
+            tempo_max_permanencia INTEGER NOT NULL
         )
     ''')
     
-    # Dados de teste
-    try:
-        cursor.execute("INSERT INTO veiculos VALUES ('ABC1234', 'OFICIAL', 'AUTORIZADO', 'Reitoria')")
-        cursor.execute("INSERT INTO veiculos VALUES ('ZZZ123', 'PARTICULAR', 'BLOQUEADO', 'Aluno Inadimplente')")
-        conn.commit()
-    except sqlite3.IntegrityError:
-        pass 
-        
+    # Tabela Tipo-Veiculo
+    cursor.execute('''
+        CREATE TABLE tipo_veiculo (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tipo TEXT UNIQUE NOT NULL
+        )
+    ''')
+    
+    # Tabela Status-Veiculo
+    cursor.execute('''
+        CREATE TABLE status_veiculo (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            status TEXT UNIQUE NOT NULL
+        )
+    ''')
+    
+    # Tabela Veículos
+    cursor.execute('''
+        CREATE TABLE veiculos (
+            placa TEXT PRIMARY KEY,
+            tipo_veiculo INTEGER NOT NULL,
+            tipo_cadastro INTEGER NOT NULL,
+            status INTEGER NOT NULL,
+            proprietario TEXT NOT NULL,
+            observacoes TEXT,
+            FOREIGN KEY (tipo_veiculo) REFERENCES tipo_veiculo(id),
+            FOREIGN KEY (tipo_cadastro) REFERENCES tipo_cadastro(id),
+            FOREIGN KEY (status) REFERENCES status_veiculo(id)
+        )
+    ''')
+    
+    # Tabela Log
+    cursor.execute('''
+        CREATE TABLE log_acessos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            placa TEXT NOT NULL,
+            hora_entrada DATETIME NOT NULL,
+            hora_saida DATETIME,
+            tempo_permanencia INTEGER,
+            observacao TEXT,
+            FOREIGN KEY (placa) REFERENCES veiculos(placa)
+        )
+    ''')
+    
+    # Inserir dados básicos
+    print("Inserindo dados de referência...")
+    
+    # Tipos de cadastro
+    cursor.execute("INSERT INTO tipo_cadastro (tipo, tempo_max_permanencia) VALUES ('Servidor', 480)")
+    cursor.execute("INSERT INTO tipo_cadastro (tipo, tempo_max_permanencia) VALUES ('Aluno', 240)")
+    cursor.execute("INSERT INTO tipo_cadastro (tipo, tempo_max_permanencia) VALUES ('Visitante', 60)")
+    
+    # Tipos de veículo
+    cursor.execute("INSERT INTO tipo_veiculo (tipo) VALUES ('Carro')")
+    cursor.execute("INSERT INTO tipo_veiculo (tipo) VALUES ('Moto')")
+    
+    # Status de veículo
+    cursor.execute("INSERT INTO status_veiculo (status) VALUES ('Liberado')")
+    cursor.execute("INSERT INTO status_veiculo (status) VALUES ('Bloqueado')")
+    
+    # Veículos de teste
+    cursor.execute("""
+        INSERT INTO veiculos (placa, tipo_veiculo, tipo_cadastro, status, proprietario) 
+        VALUES ('ABC1234', 1, 1, 1, 'Reitoria')
+    """)
+    
+    cursor.execute("""
+        INSERT INTO veiculos (placa, tipo_veiculo, tipo_cadastro, status, proprietario, observacoes) 
+        VALUES ('ZZZ123', 1, 2, 2, 'Aluno Inadimplente', 'Pendencia financeira')
+    """)
+    
+    conn.commit()
     conn.close()
+    
+    print(f"✅ Banco '{db_nome}' criado com sucesso!")
+    print("✅ Veículos de teste: ABC1234 (Servidor), ZZZ123 (Bloqueado)")
+    
+    # Atualiza o nome globalmente
+    global DB_NOME
+    DB_NOME = db_nome
+    return db_nome
 
 def registrar_acesso(placa):
-    conn = sqlite3.connect('campus_machado.db')
+    conn = sqlite3.connect(DB_NOME)
     cursor = conn.cursor()
     now = datetime.datetime.now()
     
-    # 1. Verificar cadastro
-    cursor.execute("SELECT tipo, status FROM veiculos WHERE placa = ?", (placa,))
+    # Busca dados completos do veículo
+    cursor.execute("""
+        SELECT v.placa, tv.tipo as tipo_veiculo, tc.tipo as tipo_cadastro, 
+               sv.status, tc.tempo_max_permanencia, v.proprietario, v.observacoes
+        FROM veiculos v
+        JOIN tipo_veiculo tv ON v.tipo_veiculo = tv.id
+        JOIN tipo_cadastro tc ON v.tipo_cadastro = tc.id  
+        JOIN status_veiculo sv ON v.status = sv.id
+        WHERE v.placa = ?
+    """, (placa,))
+    
     veiculo = cursor.fetchone()
     
     info_texto = ""
-    cor_status = (0, 255, 0) # Verde (Padrão)
+    cor_status = (0, 255, 0) # Verde
     mensagem_principal = ""
     
     if not veiculo:
-        cursor.execute("INSERT INTO veiculos VALUES (?, 'PARTICULAR', 'VISITANTE', 'Desconhecido')", (placa,))
+        # Cadastra como Visitante
+        cursor.execute("""
+            INSERT INTO veiculos (placa, tipo_veiculo, tipo_cadastro, status, proprietario) 
+            VALUES (?, 1, 3, 1, 'Desconhecido')
+        """, (placa,))
         conn.commit()
-        veiculo = ('PARTICULAR', 'VISITANTE')
+        
+        # Busca novamente
+        cursor.execute("""
+            SELECT v.placa, tv.tipo, tc.tipo, sv.status, tc.tempo_max_permanencia, v.proprietario, v.observacoes
+            FROM veiculos v
+            JOIN tipo_veiculo tv ON v.tipo_veiculo = tv.id
+            JOIN tipo_cadastro tc ON v.tipo_cadastro = tc.id  
+            JOIN status_veiculo sv ON v.status = sv.id
+            WHERE v.placa = ?
+        """, (placa,))
+        veiculo = cursor.fetchone()
         info_texto = "Novo Visitante Cadastrado"
     
-    tipo, status = veiculo
+    placa_bd, tipo_veiculo, tipo_cadastro, status, tempo_max_min, proprietario, observacoes = veiculo
     
-    # --- REGRA 1: VEÍCULO BLOQUEADO ---
-    if status == 'BLOQUEADO':
-        # Registra apenas a tentativa negada, mas não cria uma entrada aberta
-        cursor.execute("INSERT INTO acessos (placa, entrada, saida, observacao) VALUES (?, ?, ?, ?)", 
-                       (placa, now, now, 'ACESSO NEGADO - BLOQUEADO'))
+    # VEÍCULO BLOQUEADO
+    if status == 'Bloqueado':
+        cursor.execute("""
+            INSERT INTO log_acessos (placa, hora_entrada, hora_saida, tempo_permanencia, observacao) 
+            VALUES (?, ?, ?, 0, 'ACESSO NEGADO - BLOQUEADO')
+        """, (placa, now, now))
         conn.commit()
         conn.close()
-        
-        # Retorna Vermelho e Texto de Bloqueio
         return f"{placa} - BLOQUEADO", "ACESSO NEGADO - NAO LIBERAR", (0, 0, 255)
 
-    # --- REGRA DE ENTRADA/SAÍDA NORMAL ---
-    if status == 'OBSERVACAO':
-        info_texto = f"ATENCAO: Veiculo sob observacao"
+    # Observações
+    if observacoes:
+        info_texto = f"OBS: {observacoes}"
         cor_status = (0, 255, 255) # Amarelo
 
-    cursor.execute("SELECT id, entrada FROM acessos WHERE placa = ? AND saida IS NULL", (placa,))
+    # Verifica entrada em aberto
+    cursor.execute("SELECT id, hora_entrada FROM log_acessos WHERE placa = ? AND hora_saida IS NULL", (placa,))
     registro_aberto = cursor.fetchone()
     
     if registro_aberto:
         # SAÍDA
         id_acesso, data_entrada_str = registro_aberto
         data_entrada = datetime.datetime.fromisoformat(data_entrada_str)
-        duracao = (now - data_entrada).total_seconds()
+        duracao_segundos = (now - data_entrada).total_seconds()
+        duracao_minutos = int(duracao_segundos / 60)
         
-        cursor.execute("UPDATE acessos SET saida = ? WHERE id = ?", (now, id_acesso))
-        mensagem_principal = f"{placa} - SAIDA ({int(duracao)}s)"
+        cursor.execute("UPDATE log_acessos SET hora_saida = ?, tempo_permanencia = ? WHERE id = ?", 
+                      (now, duracao_minutos, id_acesso))
         
-        if duracao > TEMPO_LIMITE_SEGUNDOS:
-            info_texto = f"ALERTA: Tempo excedido!"
+        mensagem_principal = f"{placa} - {tipo_veiculo} - SAIDA ({duracao_minutos}min)"
+        
+        if duracao_minutos > tempo_max_min:
+            info_texto = f"ALERTA: Tempo excedido! ({duracao_minutos}/{tempo_max_min}min)"
             cor_status = (0, 0, 255)
     else:
         # ENTRADA
-        cursor.execute("INSERT INTO acessos (placa, entrada) VALUES (?, ?)", (placa, now))
-        mensagem_principal = f"{placa} - {tipo} - ENTRADA"
+        cursor.execute("INSERT INTO log_acessos (placa, hora_entrada) VALUES (?, ?)", (placa, now))
+        mensagem_principal = f"{placa} - {tipo_veiculo} {tipo_cadastro} - ENTRADA"
 
     conn.commit()
     conn.close()
     
     return mensagem_principal, info_texto, cor_status
 
-# --- PROCESSAMENTO ---
 def processar_video():
     cap = cv2.VideoCapture(0) 
     
@@ -202,16 +305,66 @@ def processar_video():
     cap.release()
     cv2.destroyAllWindows()
 
-# --- RELATÓRIOS ---
+# --- RELATÓRIOS APRIMORADOS ---
 def gerar_relatorio():
-    conn = sqlite3.connect('campus_machado.db')
+    conn = sqlite3.connect(DB_NOME)
     cursor = conn.cursor()
-    print("\n--- RELATÓRIO COMPLETO ---")
-    cursor.execute("SELECT * FROM acessos ORDER BY id DESC")
+    
+    print("\n--- RELATÓRIO DE ACESSOS ---")
+    cursor.execute("""
+        SELECT l.placa, v.proprietario, tc.tipo, tv.tipo, sv.status,
+               l.hora_entrada, l.hora_saida, l.tempo_permanencia, l.observacao
+        FROM log_acessos l
+        JOIN veiculos v ON l.placa = v.placa
+        JOIN tipo_cadastro tc ON v.tipo_cadastro = tc.id
+        JOIN tipo_veiculo tv ON v.tipo_veiculo = tv.id
+        JOIN status_veiculo sv ON v.status = sv.id
+        ORDER BY l.id DESC LIMIT 10
+    """)
+    
     for row in cursor.fetchall():
-        print(row)
+        print(f"Placa: {row[0]} | Proprietário: {row[1]} | Tipo: {row[2]} | Veículo: {row[3]} | Status: {row[4]}")
+        print(f"  Entrada: {row[5]} | Saída: {row[6]} | Permanência: {row[7]}min | Obs: {row[8]}")
+        print("-" * 50)
+    
     conn.close()
+
+def gerar_relatorio_veiculos_cadastrados():
+    conn = sqlite3.connect(DB_NOME)
+    cursor = conn.cursor()
+    
+    print("\n--- VEÍCULOS CADASTRADOS ---")
+    cursor.execute("""
+        SELECT v.placa, v.proprietario, tc.tipo, tv.tipo, sv.status, v.observacoes
+        FROM veiculos v
+        JOIN tipo_cadastro tc ON v.tipo_cadastro = tc.id
+        JOIN tipo_veiculo tv ON v.tipo_veiculo = tv.id
+        JOIN status_veiculo sv ON v.status = sv.id
+        ORDER BY v.placa
+    """)
+    
+    for row in cursor.fetchall():
+        print(f"Placa: {row[0]} | Proprietário: {row[1]} | Cadastro: {row[2]} | Tipo: {row[3]} | Status: {row[4]}")
+        if row[5]: print(f"  Observações: {row[5]}")
+        print("-" * 50)
+    
+    conn.close()
+
+# Variável global para o nome do banco
+DB_NOME = 'campus_machado_novo.db'
 
 if __name__ == "__main__":
     iniciar_db()
-    processar_video() # Já inicia direto a câmera para facilitar
+    
+    print("\n=== SISTEMA DE CONTROLE DE ACESSO ===")
+    print("1 - Iniciar câmera")
+    print("2 - Relatório de acessos")  
+    print("3 - Relatório de veículos")
+    opcao = input("Escolha: ")
+    
+    if opcao == "1":
+        processar_video()
+    elif opcao == "2":
+        gerar_relatorio()
+    elif opcao == "3":
+        gerar_relatorio_veiculos_cadastrados()

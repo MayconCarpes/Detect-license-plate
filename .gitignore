@@ -1,0 +1,38 @@
+# Ambientes virtuais Python
+venv/
+env/
+ENV/
+.venv/
+
+# Arquivos Python compilados
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+
+# Banco de dados
+*.db
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs e cache
+*.log
+.cache/
+.pytest_cache/
+
+# EasyOCR models
+.EasyOCR/
+
+# Jupyter Notebook
+.ipynb_checkpoints/

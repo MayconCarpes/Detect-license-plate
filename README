@@ -1,0 +1,369 @@
+# CampusGuard - Sistema de Controle de Acesso Veicular
+
+## 📋 Descrição
+
+CampusGuard é um sistema inteligente de controle de acesso veicular desenvolvido para instituições de ensino. Utiliza reconhecimento óptico de caracteres (OCR) com processamento em GPU para detectar e registrar automaticamente placas de veículos em tempo real através de câmera.
+
+## 🎯 Funcionalidades
+
+### 1. **Detecção Automática de Placas**
+- Reconhecimento em tempo real via câmera
+- Suporte a placas padrão brasileiras (Mercosul e antigas)
+- Processamento acelerado por GPU (CUDA)
+- Interface visual com feedback instantâneo
+
+### 2. **Gestão de Veículos**
+- Cadastro de veículos com informações do proprietário
+- Tipos de cadastro: Servidor, Aluno e Visitante
+- Tipos de veículo: Carro e Moto
+- Sistema de bloqueio/desbloqueio de veículos
+- Registro automático de visitantes temporários
+
+### 3. **Controle de Acesso**
+- **Entrada**: Validação automática com opções de bloqueio
+- **Saída**: Cálculo automático de tempo de permanência
+- **Veículos Bloqueados**: Opção de liberação excepcional
+- Alertas de tempo de permanência excedido
+
+### 4. **Relatórios Completos**
+- Relatório de acessos (entradas/saídas com timestamps)
+- Relatório de veículos cadastrados
+- Histórico completo de movimentações
+- Exportação formatada em tabelas
+
+### 5. **Banco de Dados SQLite**
+- Armazenamento local persistente
+- Relacionamentos entre tabelas
+- Rastreabilidade completa de eventos
+
+## 🖥️ Requisitos de Sistema
+
+### Hardware
+- **Câmera**: Webcam ou câmera USB
+- **GPU**: NVIDIA com suporte CUDA (recomendado)
+  - Mínimo: GTX 1050 ou superior
+  - VRAM: 2GB ou mais
+- **RAM**: 8GB mínimo (16GB recomendado)
+- **Processador**: Intel i5 ou AMD Ryzen 5 (ou superior)
+
+### Software
+- **Sistema Operacional**: Windows 10/11 (64-bit)
+- **Python**: 3.8 ou superior
+- **CUDA Toolkit**: 11.8 ou superior (para aceleração GPU)
+- **Drivers NVIDIA**: Versão mais recente
+
+## 📦 Dependências e Versões
+
+### Bibliotecas Python Necessárias
+
+```txt
+torch==2.0.1+cu118
+torchvision==0.15.2+cu118
+easyocr==1.7.0
+opencv-python==4.8.1.78
+numpy==1.24.3
+Pillow==10.0.0
+```
+
+### Dependências do Sistema
+- **CUDA Toolkit 11.8**: https://developer.nvidia.com/cuda-11-8-0-download-archive
+- **cuDNN 8.x**: https://developer.nvidia.com/cudnn
+
+## 🚀 Instalação e Configuração
+
+### Passo 1: Instalar Python
+
+1. Baixe Python 3.8+ em: https://www.python.org/downloads/
+2. Durante a instalação, marque "Add Python to PATH"
+3. Verifique a instalação:
+```bash
+python --version
+```
+
+### Passo 2: Instalar CUDA Toolkit (Para GPU NVIDIA)
+
+1. Baixe CUDA 11.8: https://developer.nvidia.com/cuda-11-8-0-download-archive
+2. Execute o instalador e siga as instruções
+3. Verifique a instalação:
+```bash
+nvcc --version
+```
+
+### Passo 3: Clonar/Baixar o Projeto
+
+```bash
+# Opção 1: Git
+git clone <url-do-repositorio>
+cd Detect-license-plate
+
+# Opção 2: Download ZIP
+# Extraia o arquivo ZIP e navegue até a pasta
+```
+
+### Passo 4: Criar Ambiente Virtual (Recomendado)
+
+```bash
+# Criar ambiente virtual
+python -m venv venv
+
+# Ativar ambiente virtual
+# Windows:
+venv\Scripts\activate
+
+# Linux/Mac:
+source venv/bin/activate
+```
+
+### Passo 5: Instalar Dependências
+
+```bash
+# Instalar PyTorch com suporte CUDA
+pip install torch==2.0.1+cu118 torchvision==0.15.2+cu118 --index-url https://download.pytorch.org/whl/cu118
+
+# Instalar demais dependências
+pip install easyocr==1.7.0
+pip install opencv-python==4.8.1.78
+pip install numpy==1.24.3
+pip install Pillow==10.0.0
+```
+
+**OU** use o arquivo `requirements.txt`:
+
+```bash
+pip install -r requirements.txt
+```
+
+### Passo 6: Verificar Instalação da GPU
+
+Execute o script de teste:
+
+```python
+import torch
+print(f"CUDA disponível: {torch.cuda.is_available()}")
+print(f"GPU: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'N/A'}")
+```
+
+Resultado esperado:
+```
+CUDA disponível: True
+GPU: NVIDIA GeForce GTX 1660 Ti (ou sua GPU)
+```
+
+### Passo 7: Conectar a Câmera
+
+1. Conecte uma webcam USB ou certifique-se que a câmera integrada está funcionando
+2. Teste a câmera com o aplicativo Câmera do Windows
+
+## ▶️ Executando a Aplicação
+
+### Iniciar o Sistema
+
+```bash
+python main.py
+```
+
+### Menu Principal
+
+Ao iniciar, você verá o menu:
+
+```
+==================================================
+=== SISTEMA DE CONTROLE DE ACESSO ===
+==================================================
+1 - Iniciar câmera
+2 - Relatório de acessos
+3 - Relatório de veículos
+4 - Cadastrar veículo manualmente
+5 - Bloquear/Desbloquear veículo
+6 - Sair
+==================================================
+```
+
+### Opção 1: Iniciar Câmera
+
+1. Selecione opção **1**
+2. Aguarde a câmera inicializar
+3. Posicione uma placa na área delimitada (retângulo azul)
+4. O sistema detectará automaticamente a placa
+5. Siga as instruções no terminal para:
+   - Liberar/negar acesso
+   - Bloquear veículo
+   - Cadastrar novo veículo
+6. Pressione **Q** na janela da câmera para voltar ao menu
+
+### Opção 2: Relatório de Acessos
+
+Exibe todas as entradas e saídas registradas:
+- Placa
+- Condutor
+- Horário de entrada
+- Horário de saída
+- Tipo de veículo
+- Status
+- Tempo de permanência
+
+### Opção 3: Relatório de Veículos
+
+Lista todos os veículos cadastrados:
+- Placa
+- Proprietário
+- Tipo de cadastro (Servidor/Aluno/Visitante)
+- Tipo de veículo (Carro/Moto)
+- Status (Liberado/Bloqueado)
+- Observações
+
+### Opção 4: Cadastrar Veículo Manualmente
+
+1. Digite a placa (ex: ABC1234)
+2. Informe os dados solicitados:
+   - Nome do proprietário
+   - Tipo de veículo (Carro/Moto)
+   - Tipo de cadastro (Servidor/Aluno/Visitante)
+   - Observações (opcional)
+
+### Opção 5: Bloquear/Desbloquear Veículo
+
+1. Digite a placa do veículo
+2. Escolha:
+   - **1**: Liberar veículo
+   - **2**: Bloquear veículo (informe o motivo)
+
+## 📊 Estrutura do Banco de Dados
+
+O sistema cria automaticamente o arquivo `campus_machado_novo.db` com as seguintes tabelas:
+
+### Tabelas Principais
+
+1. **veiculos**: Cadastro de veículos
+2. **log_acessos**: Histórico de entradas/saídas
+3. **tipo_cadastro**: Tipos de cadastro (Servidor, Aluno, Visitante)
+4. **tipo_veiculo**: Tipos de veículo (Carro, Moto)
+5. **status_veiculo**: Status (Liberado, Bloqueado)
+
+### Dados de Teste
+
+O sistema inclui 2 veículos de teste:
+- **ABC1234**: Servidor (Liberado)
+- **ZZZ123**: Aluno (Bloqueado - Pendência financeira)
+
+## 🎮 Fluxo de Uso
+
+### Cenário 1: Veículo Cadastrado Entrando
+
+1. Câmera detecta placa
+2. Sistema exibe informações do proprietário
+3. Opções:
+   - **Enter ou 1**: Libera entrada
+   - **2**: Nega e bloqueia veículo
+   - **0**: Cancela ação
+
+### Cenário 2: Veículo Bloqueado Tentando Entrar
+
+1. Câmera detecta placa bloqueada
+2. Sistema exibe alerta de bloqueio
+3. Opções:
+   - **1**: Libera excepcionalmente (solicita motivo)
+   - **2**: Mantém bloqueio
+   - **0**: Cancela
+
+### Cenário 3: Veículo Saindo
+
+1. Câmera detecta placa
+2. Sistema calcula tempo de permanência
+3. Alerta se excedeu tempo máximo
+4. Opções:
+   - **Enter ou 1**: Libera saída
+   - **2**: Bloqueia veículo (solicita motivo)
+   - **0**: Cancela
+
+### Cenário 4: Placa Não Cadastrada
+
+1. Câmera detecta placa desconhecida
+2. Opções:
+   - **S**: Cadastra interativamente
+   - **N**: Registra como "Visitante Temporário"
+
+## 🔧 Solução de Problemas
+
+### Câmera não abre
+
+```
+❌ Verifique:
+- Cabo USB conectado
+- Drivers da câmera instalados
+- Nenhum outro programa usando a câmera
+- Permissões do Windows para acessar câmera
+```
+
+### GPU não detectada
+
+```bash
+# Verifique CUDA
+python -c "import torch; print(torch.cuda.is_available())"
+
+# Se retornar False:
+1. Reinstale CUDA Toolkit 11.8
+2. Atualize drivers NVIDIA
+3. Verifique compatibilidade da GPU
+```
+
+### Erro ao instalar EasyOCR
+
+```bash
+# Instale Visual C++ Build Tools
+https://visualstudio.microsoft.com/downloads/
+
+# Ou use Python 3.8-3.10 (mais compatível)
+```
+
+### Placa não é detectada
+
+```
+✅ Dicas:
+- Aproxime a placa da câmera
+- Melhore a iluminação
+- Limpe a lente da câmera
+- Posicione a placa dentro do retângulo azul
+- Evite reflexos e sombras
+```
+
+## 📁 Estrutura de Arquivos
+
+```
+Detect-license-plate/
+│
+├── main.py                      # Código principal
+├── campus_machado_novo.db       # Banco de dados (criado automaticamente)
+├── requirements.txt             # Dependências Python
+├── README.md                    # Este arquivo
+│
+└── venv/                        # Ambiente virtual (se criado)
+```
+
+## 🔒 Segurança e Privacidade
+
+- Dados armazenados localmente
+- Sem conexão com internet necessária
+- Banco de dados SQLite criptografável (opcional)
+- Logs de acesso com timestamps precisos
+
+## 📝 Licença
+
+Este projeto é de código aberto para fins educacionais.
+
+## 👥 Suporte
+
+Para dúvidas ou problemas:
+1. Verifique a seção "Solução de Problemas"
+2. Consulte a documentação das bibliotecas
+3. Abra uma issue no repositório
+
+## 🎓 Desenvolvido para
+
+**IFSULDEMINAS - Campus Machado**
+Sistema de Controle de Acesso Veicular
+
+---
+
+**Versão**: 1.0.0  
+**Última atualização**: Dezembro 2024
